@@ -1,5 +1,7 @@
 # Chile: zonas de sacrificio y el derrame del Mapocho
 
+[![Recorrido por los mapas 3D: la galería, Quintero con su cronología y el río Mapocho](docs/demo.gif)](https://theguaz.com/zonas-de-sacrificio/)
+
 Mapas 3D para recorrer en el tiempo las zonas de sacrificio de Chile y el derrame de 2026 en el río Mapocho, con las fuentes a la vista. En vivo: **https://theguaz.com/zonas-de-sacrificio/**
 
 Lo hice desde Holanda, con ayuda de IA. Si ves un error, avísame: abre un *issue* o manda un *pull request*.

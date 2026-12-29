@@ -11,6 +11,10 @@
 !/DENUNCIAR.md
 !/contrib/
 
+!/docs/
+/docs/*
+!/docs/*.gif
+
 !/tools/
 /tools/*
 !/tools/*.py
