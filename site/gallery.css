@@ -113,7 +113,16 @@ button[aria-pressed="true"] .ico { color: var(--accent-ink); }
 #about h2 { margin: 0 0 8px; font: 600 24px/1.2 var(--serif); }
 #about::backdrop { background: rgba(24,22,19,.5); }
 
-#loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); font: 13px var(--mono); }
+#loading { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; background: var(--backdrop), var(--bg); color: var(--bg-ink); font: 13px var(--mono); transition: opacity .45s; }
+#loading[hidden] { display: none; }
+#loading.done { opacity: 0; pointer-events: none; }
+.load-box { width: min(420px, calc(100vw - 56px)); }
+.load-title { margin: 0 0 18px; font: 600 28px/1.15 var(--serif); }
+.load-bar { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--bg-ink) 16%, transparent); }
+.load-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--load, 0)); transition: transform .35s ease-out; }
+.load-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 12px 0 0; }
+.load-row b { font: 600 22px var(--mono); font-variant-numeric: tabular-nums; }
+#load-retry { margin-top: 18px; }
 
 /* categories of events, used on the slider, the map, the caption and the list */
 .k-industry { --kind: #9aa0a8; }

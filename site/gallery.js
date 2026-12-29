@@ -1,7 +1,7 @@
 // Gallery of paper-terrain cards: the sacrifice zones, plus the Mapocho spill.
 // Look and layout follow the gallery of Paper Terrain by Alexander Chen (MIT).
 import * as THREE from './vendor/three.module.min.js';
-import { SW, BASE, SERIF, loadTerrain, paintMap, nameSprites, slab, dispose } from './terrain.js';
+import { SW, BASE, SERIF, loadTerrain, keep, take, tileFiles, paintMap, nameSprites, slab, dispose } from './terrain.js';
 import { palette, onPalette, mountPicker } from './palette.js';
 import { tiltShift } from './dof.js';
 import { makeRiver } from './river.js';
@@ -20,6 +20,7 @@ const UI = {
     prev: 'Anterior', next: 'Siguiente', jump: 'Ir a un lugar', asOf: 'Datos al',
     sites: 'Fuentes de contaminación', events: 'Qué ha pasado', health: 'Salud y ambiente', today: 'Cómo está hoy', open: 'Lo que sigue en disputa', sources: 'Fuentes',
     noTerrain: 'relieve pendiente', moment: 'En esta fecha', chronography: 'Cronografía', riverNote: 'El color y el avance del río ilustran las fases informadas; no son una pluma medida.', builtChart: 'Instalaciones del mapa con fecha de inicio conocida', onCount: (c, n) => `${c} de ${n} fuentes con fecha conocida en operación`, coal: 'Carbón', units: (n, all) => `${n} de ${all} unidades en operación`, noUnits: 'Todavía no había unidades', zoneStatus: 'Declaración ambiental', episode: 'Último episodio o dato de salud', courts: 'Último paso legal', coalChart: 'Unidades a carbón en operación', smokeNote: 'Punteado: aún no operaba. El humo y el halo son ilustrativos: no miden contaminación ni su dirección.', kinds: { industry: 'Industria', incident: 'Episodio', health: 'Salud', official: 'Acto oficial', legal: 'Justicia y fiscalización', closure: 'Cierre', community: 'Comunidad' },
+    loadTitle: 'Chile: zonas de sacrificio', loadStart: 'Cargando…', loadMaps: 'Bajando los mapas', loadTiles: 'Bajando el relieve', loadCut: 'Cortando el papel', loadDone: 'Listo', loadNoData: 'No se pudo cargar la data. En una copia local: python3 -I tools/get_data.py',
     play: 'Reproducir', pause: 'Pausar', earlier: 'Hecho anterior', later: 'Hecho siguiente', speed: 'Velocidad', scrub: 'Fecha', follow: 'Seguir', overview: 'Vista general',
     closedCount: (c, n) => `${c} de ${n} fuentes cerradas o sin carbón`,
     pinNote: 'Los pines son las fuentes de hoy, no dicen desde cuándo operan. Gris: cerrada o sin carbón, aunque queden residuos. El halo no mide contaminación.',
@@ -32,6 +33,7 @@ const UI = {
     prev: 'Previous', next: 'Next', jump: 'Go to a place', asOf: 'As of',
     sites: 'Sources of pollution', events: 'What has happened', health: 'Health and environment', today: 'Where it stands', open: 'Still contested', sources: 'Sources',
     noTerrain: 'terrain pending', moment: 'On this date', chronography: 'Chronology', riverNote: 'River colour and spread illustrate the reported phases; they are not a measured plume.', builtChart: 'Mapped installations with a known start date', onCount: (c, n) => `${c} of ${n} sources with a known date operating`, coal: 'Coal', units: (n, all) => `${n} of ${all} units operating`, noUnits: 'No units yet', zoneStatus: 'Environmental declaration', episode: 'Latest incident or health finding', courts: 'Latest legal step', coalChart: 'Coal units operating', smokeNote: 'Dashed: not yet operating. Smoke and halo are illustrations: they do not measure pollution or its direction.', kinds: { industry: 'Industry', incident: 'Incident', health: 'Health', official: 'Official act', legal: 'Courts and enforcement', closure: 'Closure', community: 'Community' },
+    loadTitle: 'Chile: sacrifice zones', loadStart: 'Loading…', loadMaps: 'Downloading maps', loadTiles: 'Downloading terrain', loadCut: 'Cutting paper', loadDone: 'Ready', loadNoData: 'The data did not load. In a local copy: python3 -I tools/get_data.py',
     play: 'Play', pause: 'Pause', earlier: 'Previous event', later: 'Next event', speed: 'Speed', scrub: 'Date', follow: 'Follow', overview: 'Overview',
     closedCount: (c, n) => `${c} of ${n} sources closed or off coal`,
     pinNote: 'Pins are today’s sources, not when they started. Grey: closed, though waste may remain. The halo does not measure pollution.',
@@ -47,8 +49,22 @@ const say = value => (value && typeof value === 'object' ? value[lang] : value) 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const link = ([label, url]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
 
-const data = await fetch('assets/zones.json').then(r => r.json());
-const why = await fetch('assets/why.json').then(r => r.json());
+/** Move the loading bar. */
+function progress(share, step) {
+  const pct = Math.round(share * 100);
+  $('load-bar').style.setProperty('--load', share);
+  $('load-bar').setAttribute('aria-valuenow', pct);
+  $('load-pct').textContent = `${pct}%`;
+  if (step) $('load-step').textContent = step;
+}
+document.querySelector('.load-title').textContent = t('loadTitle');
+progress(.04, t('loadStart'));
+const json = url => fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); });
+const [data, why] = await Promise.all([json('assets/zones.json'), json('assets/why.json')]).catch(error => {
+  progress(.04, t('loadNoData'));
+  $('load-retry').hidden = false;
+  throw error;
+});
 // the featured place leads, and the grid draws it large
 const places = [...data.places].sort((a, b) => !!b.featured - !!a.featured);
 // zones keep their terrain in assets/zones/<id>/ and share the coastal style
@@ -127,14 +143,12 @@ function dress(card) {
   card.sheet = relief;
 }
 
-// terrain is cut one card at a time, so the gallery is usable while it loads
+// terrain is cut one card at a time, behind the loading screen
 async function cut(card) {
   const { place } = card;
   if (!place.map) return;
   try {
-    const response = await fetch(place.map);
-    if (!response.ok) return; // data not fetched yet: keep the blank sheet
-    const map = await response.json();
+    const map = JSON.parse(await (await take(place.map)).text()); // missing data keeps the blank sheet
     const terrain = await loadTerrain(map, place.tiles, { exag: place.exag ?? 2.2, grid: 360, sea: !!place.paint?.sea });
     card.terrain = terrain; card.map = map;
     dress(card);
@@ -686,10 +700,33 @@ renderer.setAnimationLoop(time => {
     }
   }
 });
-$('loading').hidden = true;
+/* ---------- loading ---------- */
+// Everything is fetched and cut before the page is shown, and the bar says how far it has got.
+/** A frame for the bar to move in; the timeout covers a tab left in the background, where no frames come. */
+const breathe = () => new Promise(done => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 250); });
+/** Wait for every job, failed or not, reporting each one as it ends. */
+async function tally(jobs, step) {
+  let done = 0;
+  return Promise.all(jobs.map(job => job.catch(() => null).then(value => { step(++done / jobs.length); return value; })));
+}
+
+// the names are drawn into the maps, so the serif has to be in first
+const serif = Promise.race([Promise.all(['500', '600'].map(w => document.fonts.load(`${w} 96px Fraunces`))), new Promise(done => setTimeout(done, 3000))]).catch(() => {});
+const mapped = cards.filter(card => card.place.map);
+const maps = await tally(mapped.map(card => keep(card.place.map).then(b => b.text()).then(JSON.parse)), f => progress(.04 + .2 * f, t('loadMaps')));
+const tiles = maps.flatMap((map, i) => (map ? tileFiles(map, mapped[i].place.tiles) : []));
+await tally(tiles.map(tile => keep(tile.url)), f => progress(.24 + .36 * f, t('loadTiles')));
+await serif;
 
 // the selected card first, then its neighbours
 const order = cards.map((_, i) => i).sort((a, b) => Math.abs(a - selected) - Math.abs(b - selected));
-// the names are drawn into the maps, so the serif has to be in first
-await Promise.race([Promise.all(['500', '600'].map(w => document.fonts.load(`${w} 96px Fraunces`))), new Promise(done => setTimeout(done, 3000))]).catch(() => {});
-for (const i of order) await cut(cards[i]);
+for (const [n, i] of order.entries()) {
+  progress(.6 + .38 * n / order.length, `${t('loadCut')} ${n + 1}/${order.length}`);
+  await breathe();
+  await cut(cards[i]);
+}
+// a few frames under the screen, so that the first one seen is already drawn
+progress(1, t('loadDone'));
+for (let i = 0; i < 3; i++) await breathe();
+$('loading').classList.add('done');
+setTimeout(() => { $('loading').hidden = true; }, 500);

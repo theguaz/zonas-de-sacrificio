@@ -36,7 +36,7 @@ function sinkSpecks(heights, width, height, maxPixels) {
 async function steadily(url, tries = 4) {
   for (let i = 1; ; i++) {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout?.(20000) });
       if (response.ok) return response;
       throw new Error(`${response.status} ${url}`);
     } catch (error) {
@@ -44,6 +44,17 @@ async function steadily(url, tries = 4) {
       await new Promise(done => setTimeout(done, 300 * i));
     }
   }
+}
+
+const kept = new Map(); // files the loading screen fetched ahead
+const contents = url => steadily(url).then(r => r.blob());
+/** Fetch a file now and hand it to whoever asks for it later. */
+export function keep(url) { if (!kept.has(url)) kept.set(url, contents(url)); return kept.get(url); }
+export const take = url => kept.get(url) ?? contents(url);
+export function tileFiles(map, tileDir) {
+  const { x0, x1, y0, y1 } = map.tiles, files = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) files.push({ x, y, url: `${tileDir}/${x}_${y}.png` });
+  return files;
 }
 
 export async function loadTerrain(map, tileDir, { exag = 2.2, grid = 400, sea = false } = {}) {
@@ -59,12 +70,9 @@ export async function loadTerrain(map, tileDir, { exag = 2.2, grid = 400, sea = 
   const cw = (x1 - x0 + 1) * 256, ch = (y1 - y0 + 1) * 256;
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const g = c.getContext('2d', { willReadFrequently: true });
-  const jobs = [];
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-    jobs.push(steadily(`${tileDir}/${x}_${y}.png`).then(r => r.blob())
-      .then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
-      .then(im => g.drawImage(im, (x - x0) * 256, (y - y0) * 256)));
-  }
+  const jobs = tileFiles(map, tileDir).map(({ x, y, url }) => take(url)
+    .then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
+    .then(im => g.drawImage(im, (x - x0) * 256, (y - y0) * 256)));
   await Promise.all(jobs);
   const px = g.getImageData(0, 0, cw, ch).data;
   const metres = new Float32Array(cw * ch);
