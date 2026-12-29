@@ -1,0 +1,22 @@
+/* Colour variables shared by every page. These are the default palette (night and copper);
+   palette.js overrides them when another one is chosen. */
+:root {
+  color-scheme: dark;
+  --backdrop: radial-gradient(ellipse 70% 75% at 50% 48%, #30353a 0%, #24282b 55%, #191c1f 100%);
+  --bg: #202326; --bg-ink: #e4dfd6; --panel: rgba(22, 24, 27, .9); --solid: #1f2225; --panel-ink: #ebe6dc;
+  --line: rgba(201, 119, 74, .5); --accent: #d08050; --accent-ink: #16181a; --link: #f0b28c; --hover: #3a3f45;
+  --tag: rgba(22, 24, 27, .92); --tag-ink: #ebe6dc; --pin: #d4622c; --closed: #75787c;
+  --official: #62d8cd; --company: #f0b449; --bad: #ff7a5c; --ok: #7fbf7a; --warn: #f0b449;
+}
+
+/* the palette picker */
+.pal { position: relative; display: flex; }
+.pal > .pal-button { display: grid; place-items: center; width: 36px; min-height: 34px; padding: 0; }
+.pal-button i { width: 17px; height: 17px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel-ink) 55%, transparent); }
+.pal-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 2px; width: 212px; padding: 6px; background: var(--solid); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.pal-menu[hidden] { display: none; }
+.pal-menu button { display: grid; gap: 5px; text-align: left; padding: 7px 8px; background: transparent; color: var(--panel-ink); border: 0; border-radius: 7px; box-shadow: none; font: 12px ui-monospace, Menlo, monospace; cursor: pointer; }
+.pal-menu button:hover { background: color-mix(in srgb, var(--panel-ink) 12%, transparent); }
+.pal-menu button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.pal-menu em { display: flex; height: 10px; border-radius: 3px; overflow: hidden; }
+.pal-menu em i { flex: 1; }

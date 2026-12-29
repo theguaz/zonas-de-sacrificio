@@ -1,0 +1,29 @@
+# Se publica solo lo que aparece con "!" aquí. Todo lo demás (la data incluida) queda en tu equipo.
+# Only what is listed with "!" is published. Everything else, data included, stays local.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/CONTRIBUTING.md
+!/ACTION-GUIDE.md
+!/GUIA-DE-ACCION.md
+!/REPORT.md
+!/DENUNCIAR.md
+!/contrib/
+
+!/tools/
+/tools/*
+!/tools/*.py
+/tools/explore.py
+
+!/site/
+/site/*
+!/site/*.js
+!/site/*.css
+!/site/index.html
+!/site/gallery.html
+!/site/mapocho.html
+!/site/vendor/
+
+.DS_Store
+__pycache__/

@@ -1,0 +1,14 @@
+{
+ "place": "tiltil",
+ "events": [
+  {
+   "date": "2025-03-15",
+   "title": {"es": "Título corto del hecho", "en": "Short title of the fact"},
+   "es": "Una o dos frases que digan solo lo que dice la fuente.",
+   "en": "One or two sentences saying only what the source says.",
+   "kind": "community",
+   "status": {"es": "Informado", "en": "Reported"},
+   "src": ["Nombre del medio 15/03", "https://ejemplo.cl/noticia"]
+  }
+ ]
+}

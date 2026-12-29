@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>/* served as a folder: without the final slash the relative paths would break */
+  if (!/(\/|\.html)$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chile — zonas de sacrificio</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Mapas en relieve"></canvas>
+
+<header>
+  <h1>CHILE <span>/</span> <span data-i18n="heading"></span></h1>
+  <select id="jump"></select>
+</header>
+
+<nav id="tools">
+  <div id="views" role="group">
+    <button id="as-row" aria-pressed="true"><i class="ico row"></i></button>
+    <button id="as-grid" aria-pressed="false"><i class="ico grid"></i></button>
+  </div>
+  <button id="follow" aria-pressed="true" data-i18n="follow" hidden></button>
+  <button id="overview" data-i18n="overview" hidden></button>
+  <button id="lang" data-i18n="other"></button>
+  <button id="help">?</button>
+</nav>
+
+<aside class="why" id="why-left" hidden></aside>
+<aside class="why" id="why-right" hidden></aside>
+
+<div id="tags"></div>
+<div id="marks"></div>
+
+<button class="arrow" id="prev">‹</button>
+<button class="arrow" id="next">›</button>
+<output id="count"></output>
+<svg id="tl-stem" aria-hidden="true"><line></line></svg>
+<article id="tl-card" aria-live="polite" hidden></article>
+<div id="timeline" hidden></div>
+<aside id="moment" hidden></aside>
+<button id="back" hidden data-i18n="back"></button>
+<button id="why-open" hidden data-i18n="why"></button>
+
+<aside id="panel" hidden></aside>
+
+<dialog id="about">
+  <div id="about-body"></div>
+  <form method="dialog"><button data-i18n="close"></button></form>
+</dialog>
+
+<dialog id="why-dialog">
+  <div id="why-body"></div>
+  <form method="dialog"><button data-i18n="close"></button></form>
+</dialog>
+
+<p id="credit"></p>
+<div id="loading">Cortando el papel…</div>
+<script type="module" src="gallery.js"></script>
+</body>
+</html>
