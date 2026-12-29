@@ -30,7 +30,7 @@ nav { position: sticky; top: 0; z-index: 1; display: flex; justify-content: spac
 nav .pal { margin-left: auto; }
 nav a, button { background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 1px var(--line); border: 0; border-radius: 7px; padding: 8px 12px; font: 12px ui-monospace, Menlo, monospace; text-decoration: none; cursor: pointer; }
 main { max-width: 760px; margin: 0 auto 48px; background: var(--solid); color: var(--panel-ink); border: 1px solid var(--line); border-radius: 12px; padding: 28px clamp(18px, 5vw, 44px) 36px; box-shadow: 0 8px 30px rgba(40,34,26,.25); }
-h1 { font: 600 30px/1.2 "Iowan Old Style", Palatino, Georgia, serif; margin: 0 0 16px; }
+h1 { font: 600 34px/1.15 var(--serif); margin: 0 0 16px; }
 h2 { font: 600 12px ui-monospace, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; opacity: .65; margin: 34px 0 10px; }
 main a { color: var(--link); overflow-wrap: anywhere; }
 .table { overflow-x: auto; }
@@ -110,6 +110,9 @@ def main(root):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&display=swap">
 <link rel="stylesheet" href="theme.css">
 <style>{STYLE}</style>
 </head>

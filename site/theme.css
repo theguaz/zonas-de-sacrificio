@@ -2,6 +2,7 @@
    palette.js overrides them when another one is chosen. */
 :root {
   color-scheme: dark;
+  --serif: "Fraunces", "Iowan Old Style", Palatino, Georgia, serif;
   --backdrop: radial-gradient(ellipse 70% 75% at 50% 48%, #30353a 0%, #24282b 55%, #191c1f 100%);
   --bg: #202326; --bg-ink: #e4dfd6; --panel: rgba(22, 24, 27, .9); --solid: #1f2225; --panel-ink: #ebe6dc;
   --line: rgba(201, 119, 74, .5); --accent: #d08050; --accent-ink: #16181a; --link: #f0b28c; --hover: #3a3f45;

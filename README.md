@@ -55,6 +55,7 @@ Este repo tiene el código, las herramientas y las guías. **La data no está aq
 - El código está bajo licencia [MIT](LICENSE).
 - La estética sigue a [Paper Terrain](https://github.com/alexanderchen/paper-terrain) de Alexander Chen (MIT, en `site/vendor/`).
 - [Three.js](https://threejs.org) (MIT).
+- Tipografía [Fraunces](https://fonts.google.com/specimen/Fraunces) (SIL OFL), cargada desde Google Fonts.
 - Mapa © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Relieve: AWS Terrain Tiles.
 - La data que baja `get_data.py` no forma parte de este repo ni de su licencia.
 

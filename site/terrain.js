@@ -4,6 +4,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { palette } from './palette.js';
 
 export const SW = 10, BASE = -.3;
+export const SERIF = '"Fraunces", "Iowan Old Style", Georgia, serif';
+const NAME_PX = [0, 42, 52, 86]; // by place size, on a 4096 px sheet
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 // Web Mercator, same as the elevation tiles
@@ -99,6 +101,7 @@ export async function loadTerrain(map, tileDir, { exag = 2.2, grid = 400, sea = 
 export function paintMap(T, map, {
   width = 4096, tints = null, sea = false, contour = 200, index = 1000, contourFrom = 650,
   ink = 1, type = 1, // heavier lines and larger names for small areas
+  names = true, // false where the names stand up as sprites instead (nameSprites)
 } = {}) {
   const { SD, widthKm, toUV, fineAt } = T;
   const paint = palette().map, ramp = tints ?? paint.land, [darkest, lightest, gain] = paint.shade;
@@ -161,9 +164,9 @@ export function paintMap(T, map, {
 
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = paint.label;
   g.strokeStyle = paint.labelHalo; g.lineWidth = 9 * px * type;
-  for (const l of map.labels || []) {
+  for (const l of (names && map.labels) || []) {
     const [u, v] = toUV(l.lon, l.lat);
-    g.font = `${l.size > 2 ? 600 : 500} ${[0, 42, 52, 86][l.size] * px * type}px "Iowan Old Style", Georgia, serif`;
+    g.font = `${l.size > 2 ? 600 : 500} ${NAME_PX[l.size] * px * type}px ${SERIF}`;
     g.letterSpacing = `${(l.size > 2 ? 18 : 3) * px * type}px`;
     g.strokeText(l.text, u * TW, v * TH); g.fillText(l.text, u * TW, v * TH);
   }
@@ -175,6 +178,32 @@ export function paintMap(T, map, {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   return tex;
+}
+
+/** Place names that stand on the map and face the camera, so they read upright from any side. */
+export function nameSprites(T, map, { type = 1 } = {}) {
+  const paint = palette().map, group = new THREE.Group(), high = 96;
+  for (const l of map.labels || []) {
+    const [x, z] = T.toXZ(l.lon, l.lat);
+    if (Math.abs(x) > SW / 2 || Math.abs(z) > T.SD / 2) continue;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const style = () => { g.font = `${l.size > 2 ? 600 : 500} ${high}px ${SERIF}`; g.letterSpacing = `${l.size > 2 ? 14 : 3}px`; };
+    style();
+    c.width = Math.ceil(g.measureText(l.text).width) + 40; c.height = high * 1.5;
+    style(); // resizing a canvas clears its settings
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = 16; g.strokeStyle = paint.labelHalo; g.fillStyle = paint.label;
+    g.strokeText(l.text, c.width / 2, c.height / 2); g.fillText(l.text, c.width / 2, c.height / 2);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    const tall = NAME_PX[l.size] * type * SW / 4096 * (c.height / high);
+    sprite.userData.size = [tall * c.width / c.height, tall];
+    sprite.scale.set(...sprite.userData.size, 1);
+    sprite.center.set(.5, 0);
+    sprite.position.set(x, T.yAtXZ(x, z) + .08, z);
+    group.add(sprite);
+  }
+  return group;
 }
 
 /** Free the GPU memory of a slab that is being replaced. */

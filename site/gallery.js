@@ -1,7 +1,7 @@
 // Gallery of paper-terrain cards: the sacrifice zones, plus the Mapocho spill.
 // Look and layout follow the gallery of Paper Terrain by Alexander Chen (MIT).
 import * as THREE from './vendor/three.module.min.js';
-import { SW, BASE, loadTerrain, paintMap, slab, dispose } from './terrain.js';
+import { SW, BASE, SERIF, loadTerrain, paintMap, nameSprites, slab, dispose } from './terrain.js';
 import { palette, onPalette, mountPicker } from './palette.js';
 import { tiltShift } from './dof.js';
 import { makeRiver } from './river.js';
@@ -95,7 +95,7 @@ function blankSheet(name) {
   g.strokeStyle = palette().css.line;
   for (let i = 64; i < 1024; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 1024); g.moveTo(0, i); g.lineTo(1024, i); g.stroke(); }
   g.fillStyle = palette().css['panel-ink']; g.textAlign = 'center';
-  g.font = '600 54px "Iowan Old Style", Georgia, serif'; g.fillText(name, 512, 512, 920);
+  g.font = `600 54px ${SERIF}`; g.fillText(name, 512, 512, 920);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const group = new THREE.Group();
   const side = new THREE.MeshStandardMaterial({ color: palette().sides[0] });
@@ -118,7 +118,9 @@ const cards = places.map((place, i) => {
 
 /** Paint a card's relief in the current palette and put it in place of what was there. */
 function dress(card) {
-  const relief = slab(card.terrain, paintMap(card.terrain, card.map, { width: 3072, ...card.place.paint }));
+  const relief = slab(card.terrain, paintMap(card.terrain, card.map, { width: 3072, ...card.place.paint, names: false }));
+  card.names = nameSprites(card.terrain, card.map, card.place.paint);
+  relief.add(card.names);
   card.holder.remove(card.sheet);
   dispose(card.sheet);
   card.holder.add(relief);
@@ -139,7 +141,7 @@ async function cut(card) {
     card.scale = SW / Math.max(SW, terrain.SD);
     card.holder.scale.setScalar(card.scale * card.size);
     renderer.shadowMap.needsUpdate = true;
-    if (opened === cards.indexOf(card)) { placeMarks(card); timeline.repaint(); }
+    if (opened === cards.indexOf(card)) { placeMarks(card); timeline.repaint(); aim(); }
   } catch (error) {
     console.error(`terrain for ${place.id}`, error);
   }
@@ -177,6 +179,24 @@ const cam = { x: 0, y: 0, z: 0, dist: 40, az: 0, el: 1.17, shiftX: 0, shiftY: 0 
 const goal = { ...cam };
 const narrow = () => innerWidth <= 820;
 
+// An opened place is seen from the water, close in, and the camera keeps swaying around that side.
+// Compass bearing from the map to the camera; inland places are seen from the west, the side of the sea.
+const FROM = { quintero: 290, huasco: 295, coronel: 270, tocopilla: 285, mejillones: 350 };
+const SWAY = .5, PERIOD = 56; // radians to each side, seconds for a full swing there and back
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+let heading = 0, turned = 0, whole = false;
+const seaSide = place => wrap(Math.PI - (place.viewFrom ?? FROM[place.id] ?? 270) * Math.PI / 180);
+/** What is worth being close to on a card: its sources, and where its first event happened. */
+function subject(card) {
+  const pts = [...(card.place.sites || []), card.place.events?.[0] || {}].filter(p => p.at).map(p => card.terrain.toXZ(...p.at))
+    .filter(([x, z]) => Math.abs(x) <= SW / 2 && Math.abs(z) <= card.terrain.SD / 2);
+  if (!pts.length || card.place.river) return { x: 0, z: 0, wide: SW * .68 }; // the spill runs across the whole map
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const across = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+  return { x, z, wide: clamp(across * 1.35, SW * .48, SW * .85) };
+}
+
 /** Camera distance at which a w × d rectangle fills the free part of the window. */
 function fit(w, d, freeW, freeH) {
   const half = Math.tan(camera.fov * Math.PI / 360);
@@ -187,16 +207,17 @@ function aim() {
     const [x, z] = home(opened);
     const panel = narrow() ? 0 : $('panel').offsetWidth + 14, sheet = narrow() ? innerHeight * .34 : 0;
     const bar = $('timeline').hidden ? 0 : $('timeline').offsetHeight + 8 + (narrow() ? $('tl-card').offsetHeight + 6 : 0);
-    Object.assign(goal, {
-      x, y: 0, z, el: .98, az: -.16, shiftX: (panel - side()) / 2, shiftY: (sheet + bar) / 2,
-      dist: fit(SW * 1.22, SW * 1.06, innerWidth - panel - side() * .7, innerHeight - sheet - bar - (narrow() ? 60 : 70)),
-    });
+    const card = cards[opened], T = card.terrain;
+    const freeW = innerWidth - panel - side() * .7, freeH = innerHeight - sheet - bar - (narrow() ? 60 : 70);
+    const look = (lx, lz) => ({ x: x + lx * card.scale, y: T ? T.yAtXZ(lx, lz) * card.scale : 0, z: z + lz * card.scale });
+    const sub = T ? subject(card) : { x: 0, z: 0, wide: SW };
+    const close = fit(sub.wide, sub.wide * .5, freeW, freeH);
+    Object.assign(goal, look(sub.x, sub.z), { el: .5, dist: close, shiftX: (panel - side()) / 2, shiftY: (sheet + bar) / 2 });
+    // "overview" steps back to the whole map
+    if (whole) Object.assign(goal, { x, y: 0, z, el: .9, dist: fit(SW * 1.22, SW * 1.06, freeW, freeH) });
     // once the timeline moves, the camera goes to where each event happened
-    const card = cards[opened], spot = follow && engaged && whereOf(places[opened], places[opened].events?.[timeline.index]);
-    if (spot && card.terrain) {
-      const [sx, sz] = card.terrain.toXZ(...spot);
-      Object.assign(goal, { x: x + sx * card.scale, y: card.terrain.yAtXZ(sx, sz) * card.scale, z: z + sz * card.scale, dist: goal.dist * .62, el: .8, az: -.16 - sx * .035 });
-    }
+    const spot = !whole && follow && engaged && whereOf(places[opened], places[opened].events?.[timeline.index]);
+    if (spot && T) Object.assign(goal, look(...T.toXZ(...spot)), { el: .48, dist: close * .75 });
   } else if (view === 'grid') {
     const grid = board();
     Object.assign(goal, { x: 0, y: 0, z: .8, el: 1.3, az: 0, shiftX: 0, shiftY: 0, dist: fit(grid.cols * CELL_W, grid.rows * CELL_H, ...gridSpace()) });
@@ -233,6 +254,8 @@ function select(i) { selected = clamp(i, 0, places.length - 1); chrome(); aim();
 function open(i) {
   clearMarks();
   opened = selected = i; activeSite = -1; engaged = false; setFollow(true);
+  // turn to the sea side the short way round, and start the sway from there
+  heading = goal.az = cam.az + wrap(seaSide(places[i]) - cam.az); turned = 0;
   writePanel(places[i]);
   chrome(); placeMarks(cards[i]);
   moment.load(places[i], data.until);
@@ -240,7 +263,7 @@ function open(i) {
   aim();
   $('panel').scrollTop = 0;
 }
-function shut() { timeline.pause(); clearMarks(); opened = -1; chrome(); aim(); }
+function shut() { timeline.pause(); clearMarks(); opened = -1; cam.az = wrap(cam.az); chrome(); aim(); }
 function setView(v) { view = v; chrome(); aim(); renderer.shadowMap.needsUpdate = true; }
 
 /* ---------- text ---------- */
@@ -362,7 +385,7 @@ function placeMoment() {
   const slot = narrow() && $('panel').querySelector('.moment-slot');
   (slot || document.body).append($('moment'));
 }
-function setFollow(on) { follow = on; $('follow').setAttribute('aria-pressed', on); }
+function setFollow(on) { follow = on; if (on) whole = false; $('follow').setAttribute('aria-pressed', on); }
 const timeline = createTimeline($('timeline'), $('tl-card'), { words: t, say, date, monthYear, dayMonth, onChange: applyTime });
 
 /** Put the map and the panel at a moment of the timeline. */
@@ -482,7 +505,7 @@ $('prev').onclick = () => select(selected - 1);
 $('next').onclick = () => select(selected + 1);
 $('back').onclick = shut;
 $('follow').onclick = () => { setFollow(!follow); if (follow) { engaged = true; aim(); } };
-$('overview').onclick = () => { setFollow(false); aim(); };
+$('overview').onclick = () => { setFollow(false); whole = true; aim(); };
 $('jump').onchange = ev => (opened >= 0 ? open(Number(ev.target.value)) : select(Number(ev.target.value)));
 addEventListener('keydown', ev => {
   if ($('about').open || $('why-dialog').open || ev.target.closest('select')) return;
@@ -511,7 +534,7 @@ canvas.addEventListener('pointermove', ev => {
   hover.x = ev.clientX / innerWidth * 2 - 1; hover.y = ev.clientY / innerHeight * 2 - 1;
   if (!drag || opened < 0) return;
   if (Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) > 6) setFollow(false);
-  goal.az -= (ev.clientX - drag.x) * .006;
+  heading -= (ev.clientX - drag.x) * .006; // the sway carries on around wherever it is left
   goal.el = clamp(goal.el + (ev.clientY - drag.y) * .005, .45, 1.5);
   drag.x = ev.clientX; drag.y = ev.clientY;
 });
@@ -564,6 +587,11 @@ renderer.setAnimationLoop(time => {
     card.size = lerp(card.size, size, k);
     card.holder.scale.setScalar(card.scale * card.size);
     card.holder.visible = opened < 0 || opened === i;
+    // names are drawn smaller on an opened map, which is seen from much closer
+    if (card.names) {
+      card.nameScale = lerp(card.nameScale ?? 1, opened === i ? .6 : 1, k);
+      for (const name of card.names.children) name.scale.set(name.userData.size[0] * card.nameScale, name.userData.size[1] * card.nameScale, 1);
+    }
     // the card in hand leans towards the pointer
     const lean = opened < 0 && i === selected && !still.matches;
     card.holder.rotation.x = lerp(card.holder.rotation.x, lean ? hover.y * .045 : 0, k);
@@ -571,7 +599,11 @@ renderer.setAnimationLoop(time => {
     // a larger card is lifted so that its base stays on the table
     card.holder.position.y = lerp(card.holder.position.y, BASE * (1 - card.size) + (lean && view === 'row' ? .25 : 0), k);
   });
-  if (opened >= 0) timeline.tick(dt);
+  if (opened >= 0) {
+    timeline.tick(dt);
+    if (!drag && !still.matches) turned += dt;
+    goal.az = heading + SWAY * Math.sin(turned * 2 * Math.PI / PERIOD);
+  }
   for (const key in cam) cam[key] = lerp(cam[key], goal[key], k);
 
   const focus = cards[selected].holder.position;
@@ -658,4 +690,6 @@ $('loading').hidden = true;
 
 // the selected card first, then its neighbours
 const order = cards.map((_, i) => i).sort((a, b) => Math.abs(a - selected) - Math.abs(b - selected));
+// the names are drawn into the maps, so the serif has to be in first
+await Promise.race([Promise.all(['500', '600'].map(w => document.fonts.load(`${w} 96px Fraunces`))), new Promise(done => setTimeout(done, 3000))]).catch(() => {});
 for (const i of order) await cut(cards[i]);
